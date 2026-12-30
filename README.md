@@ -4,9 +4,9 @@ Jeden tester PC dla gier PartyBeam. Strona uruchamia komponent TV i osobny kontr
 
 ## Biblioteka online
 
-Na [GitHub Pages](https://pawelwielga.github.io/PartyBeam.WebPreview/) domyślnie widzisz ostatnie udane buildy z main. Karta pokazuje wersję i skrót commita. Przycisk **GitHub Releases** przełącza na kanał testowy PartyBeam.GameCatalog. Przy niedostępnym indeksie main tester próbuje pobrać katalog wydań. Lokalna paczka o tym samym numerze wersji ma osobną pozycję.
+Na [GitHub Pages](https://pawelwielga.github.io/PartyBeam.WebPreview/) domyślnie widzisz ostatnie udane buildy z main. Karta pokazuje wersję i skrót commita. Przycisk **GitHub Releases** przełącza na kanał testowy PartyBeam.GameCatalog. Lista pomija wadliwe wpisy i pokazuje ich liczbę. Przy niedostępnym lub całkowicie niepoprawnym indeksie main tester próbuje pobrać katalog wydań. Lokalna paczka o tym samym numerze wersji ma osobną pozycję.
 
-Dla widoku GitHub Releases GitHub Actions sprawdza katalog w 17. i 47. minucie godziny oraz po zmianach testera. Skrypt sync.mjs pobiera tylko publiczne wydania wskazane przez kanał testowy, sprawdza ich długość, SHA-256, identyfikator i wersję. W razie błędu dotychczasowe wdrożenie pozostaje dostępne. Wymuszenie aktualizacji jest możliwe przez ręczne uruchomienie workflow. Gry pozostają poza historią Git.
+Dla widoku GitHub Releases GitHub Actions sprawdza katalog w 17. i 47. minucie godziny oraz po zmianach testera. Skrypt sync.mjs pobiera tylko publiczne wydania wskazane przez kanał testowy, sprawdza ich długość, SHA-256, identyfikator i wersję. Jeśli najnowsza paczka ma błędne metadane, nie daje się pobrać lub nie przechodzi weryfikacji, synchronizacja sprawdza poprzednie opublikowane wersje tej gry w kolejności indeksu Test. Pomija wydania wycofane i wersje o niejednoznacznej tożsamości. Brak poprawnej wersji wyklucza tylko daną grę. Jeśli nie uda się zweryfikować żadnej gry lub uszkodzony jest cały katalog, dotychczasowe wdrożenie pozostaje dostępne. Wymuszenie aktualizacji jest możliwe przez ręczne uruchomienie workflow. Gry pozostają poza historią Git.
 
 ## Automatyczne buildy z main
 
@@ -55,7 +55,7 @@ W osobnym repozytorium wybierz **Settings → Pages → Build and deployment →
 
 ## Testy i wersja przenośna
 
-W katalogu projektu uruchom `node --test tests/host.test.cjs`. Testy korzystają z wbudowanych modułów Node.js. Polecenie `node portable.cjs` tworzy opcjonalny plik `PartyBeam-PC.html` do otwierania offline. Nie wymaga instalacji zależności.
+W katalogu projektu uruchom `node --test tests/*.test.cjs`. Testy korzystają z wbudowanych modułów Node.js. Polecenie `node portable.cjs` tworzy opcjonalny plik `PartyBeam-PC.html` do otwierania offline. Nie wymaga instalacji zależności.
 
 Po zmianach w imporcie sprawdź na dwóch różnych paczkach wczytanie, prywatne widoki graczy, wejście z kontrolera, restart oraz ponowne wczytanie. Uszkodzony plik powinien zostać odrzucony bez zastępowania aktywnej sesji.
 

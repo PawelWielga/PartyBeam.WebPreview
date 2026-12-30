@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {usableGames} from "./site/catalog.js";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {mkdtemp,readFile,readdir,rm} from "node:fs/promises";
@@ -53,21 +54,36 @@ try {
     if (git(["ls-remote",remote,branch])) {
       git(["fetch","-q","--no-tags",remote,branch]);
       previous = git(["rev-parse","FETCH_HEAD"]);
-      items = JSON.parse(git(["show",previous+":games.json"]));
+      const raw = JSON.parse(git(["show",previous+":games.json"]));
+      items = usableGames(raw,true).filter(g => Number.isSafeInteger(g.run) && g.run>0);
+      if (items.length!==raw.length) console.warn("Ignored invalid preview entries:",raw.length-items.length);
     }
     const last = items.find(g=>g.gameId===gameId);
     if (last && last.run>=run) {
       console.log("Already published or superseded",last.commit);
       break;
     }
-    const next = [...items.filter(g=>g.gameId!==gameId),item].sort((a,b)=>a.gameId.localeCompare(b.gameId));
+    const next = [item];
     git(["read-tree","--empty"]);
-    for (const g of next) {
-      assert.match(g.hash,/^[a-f0-9]{64}$/);
+    git(["update-index","--add","--cacheinfo","100644",blob,hash+".pbg"]);
+    for (const g of items) {
+      if (g.gameId===gameId) continue;
       const path = g.hash+".pbg";
-      const oid = g===item ? blob : git(["rev-parse",previous+":"+path]);
-      git(["update-index","--add","--cacheinfo","100644",oid,path]);
+      const entry = git(["ls-tree","-l",previous,"--",path]);
+      const match = /^100644 blob ([0-9a-f]{40}) +([0-9]+)\t/.exec(entry);
+      if (!match || Number(match[2])!==g.size) {
+        console.warn("Missing or invalid package",g.gameId);
+        continue;
+      }
+      const bytes = execFileSync("git",["cat-file","blob",match[1]],{cwd,maxBuffer:g.size+1});
+      if (createHash("sha256").update(bytes).digest("hex")!==g.hash) {
+        console.warn("Package checksum mismatch",g.gameId);
+        continue;
+      }
+      git(["update-index","--add","--cacheinfo","100644",match[1],path]);
+      next.push(g);
     }
+    next.sort((a,b)=>a.gameId.localeCompare(b.gameId));
     const index = git(["hash-object","-w","--stdin"],JSON.stringify(next)+"\n");
     git(["update-index","--add","--cacheinfo","100644",index,"games.json"]);
     const snapshot = git(["commit-tree",git(["write-tree"]),"-m","Update "+gameId+" "+commit.slice(0,8)]);

@@ -31,7 +31,7 @@ try {
       summary:localized?.pl?.shortDescription ?? localized?.en?.shortDescription ?? ""});
     await writeFile(join(stage,"games",hash+".bin"),data);
   }
-  for (const name of ["index.html","style.css","app.js","package.js","frame.js","host.js"])
+  for (const name of ["index.html","style.css","app.js","catalog.js","package.js","frame.js","host.js"])
     await copyFile(new URL("site/"+name,import.meta.url),join(stage,name));
   await writeFile(join(stage,"games.json"),JSON.stringify(items));
   await rename(stage,dest);

@@ -156,13 +156,14 @@ async function library(source = selectedSource) {
   $("catalogInfo").textContent = "Pobieranie listy gier…";
   $("error").hidden = true;
   lockLibrary(true);
+  let skipped = 0;
   async function list(path, preview) {
     const res = await fetch(path,{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(12000)});
     if (!res.ok) throw Error();
-    const items = await res.json();
-    if (!Array.isArray(items) || !items.length || items.some(item =>
-      !/^[a-f0-9]{64}$/.test(item.hash) || (preview && !/^[a-f0-9]{40}$/.test(item.commit)) ||
-      typeof item.title!=="string" || !Number.isSafeInteger(item.size))) throw Error();
+    const raw = await res.json();
+    const items = usableGames(raw, preview);
+    if (!items.length) throw Error();
+    skipped = raw.length - items.length;
     return items;
   }
   try {
@@ -178,6 +179,7 @@ async function library(source = selectedSource) {
       }
     }
     items ??= await list("games.json",false);
+    if (skipped) hint += " · Liczba pominiętych wpisów: "+skipped;
     selectedSource = source;
     $("mainBuilds").setAttribute("aria-pressed",String(source==="main"));
     $("releases").setAttribute("aria-pressed",String(source==="release"));
