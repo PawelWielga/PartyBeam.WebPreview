@@ -1,6 +1,9 @@
 const $ = id => document.getElementById(id);
 const games = new Map();
 let current, session, width, height;
+const failedBuilds = new Set();
+let generation = 0;
+let sessionId = 0;
 
 function scalePhone() {
   if (!session) return;
@@ -28,7 +31,24 @@ function restart() {
   document.activeElement?.blur();
   report("loading","Uruchamianie gry…");
   const count = Number($("count").value);
-  session = startSession(current,count,report);
+  ++generation;
+  const id = ++sessionId;
+  const choice = current.choice;
+  let starting = true;
+  session = startSession(current,count,(state,message) => {
+    if (sessionId !== id) return;
+    if (starting && state==="error" && choice?.backup && $("welcome").hidden) {
+      starting = false;
+      report("loading","Błąd uruchomienia main. Pobieranie wersji z GitHub Releases…");
+      const run = ++generation;
+      useBackup(choice,run,message).catch(error => {
+        if (generation===run) report("error",error.message);
+      });
+      return;
+    }
+    if (state==="ready" || state==="end") starting = false;
+    report(state,message);
+  });
   $("tv").replaceChildren(session.tv);
   const landscape = current.phone.orientation === "landscape";
   [width,height] = landscape ? [844,390] : [390,844];
@@ -63,7 +83,23 @@ function chooseGame() {
   restart();
 }
 let importing = false;
-async function loadFiles(files,release=null) {
+function sourceLabel({item,source}) {
+  return source==="main" ? "main "+item.commit.slice(0,8) : "GitHub Releases";
+}
+function registerGame(game,choice) {
+  const {gameId,version,catalog} = game.manifest;
+  const item = choice?.item;
+  const id = JSON.stringify([gameId,version,choice?.source,item?.commit,item?.hash]);
+  const label = item ? sourceLabel(choice) : "lokalna";
+  if (!games.has(id)) $("game").add(new Option(catalog.canonicalTitle+" · "+version+" · "+label,id));
+  games.set(id,{...game,choice});
+  return id;
+}
+function play(game,choice) {
+  $("game").value = registerGame(game,choice);
+  chooseGame();
+}
+async function loadFiles(files) {
   if (importing) return;
   importing = true;
   $("error").hidden = true;
@@ -73,11 +109,7 @@ async function loadFiles(files,release=null) {
     for (const file of files) {
       try {
         const game = await readPreviewPackage(file);
-        const {gameId,version,catalog} = game.manifest;
-        if (release && (release.gameId!==gameId || release.version!==version)) throw Error("Inna wersja gry niż w katalogu.");
-        const id = JSON.stringify([gameId,version,release?.commit ?? release?.hash ?? "local"]);
-        if (!games.has(id)) $("game").add(new Option(catalog.canonicalTitle+" · "+version+(release?.commit?" · "+release.commit.slice(0,8):release?"":" · lokalna"),id));
-        games.set(id,game);
+        const id = registerGame(game);
         first ??= id;
       } catch (e) { errors.push(file.name+" — "+e.message); }
     }
@@ -118,28 +150,61 @@ const lockLibrary = on => {
   for (const b of document.querySelectorAll("#sources button,#titles button")) b.disabled = on;
 };
 $("library").onclick = () => {
+  ++generation;
   $("welcome").hidden = !$("welcome").hidden;
   $("studio").hidden = !$("welcome").hidden;
   $("library").textContent = $("welcome").hidden ? "Biblioteka" : "Wróć do gry";
   if (!$("welcome").hidden && online) library(selectedSource);
 };
-async function download(item) {
+async function fetchGame({item,source}) {
+  const path = source==="main" ? previewRoot+item.hash+".pbg" : "games/"+item.hash+".bin";
+  const response = await fetch(path,{credentials:"omit",signal:AbortSignal.timeout(60000)});
+  if (!response.ok) throw Error("Nie udało się pobrać gry (HTTP "+response.status+").");
+  const data = await response.arrayBuffer();
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",data));
+  if (data.byteLength!==item.size || Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")!==item.hash)
+    throw Error("Suma kontrolna pobranej gry jest nieprawidłowa.");
+  const game = await readPreviewPackage(new File([data],item.title));
+  if (item.gameId!==game.manifest.gameId || item.version!==game.manifest.version)
+    throw Error("Inna gra lub wersja niż w katalogu.");
+  return game;
+}
+
+async function useBackup(choice,run,reason) {
+  const fallback = {item:choice.backup,source:"release"};
+  let game;
+  try {
+    game = await fetchGame(fallback);
+  } catch (error) {
+    throw Error("main — "+reason+" GitHub Releases — "+error.message);
+  }
+  if (run!==generation) return;
+  failedBuilds.add(buildKey(choice.item));
+  play(game,fallback);
+}
+
+async function download(choice) {
   if (importing) return;
+  const run = ++generation;
   lockLibrary(true);
-  $("catalogInfo").textContent = "Pobieranie gry "+item.title+"…";
+  $("catalogInfo").textContent = "Pobieranie gry "+choice.item.title+"…";
   $("error").hidden = true;
   try {
-    const path = selectedSource==="main" ? previewRoot+item.hash+".pbg" : "games/"+item.hash+".bin";
-    const response = await fetch(path,{credentials:"omit",signal:AbortSignal.timeout(60000)});
-    if (!response.ok) throw Error("Nie udało się pobrać gry. Odśwież stronę.");
-    const data = await response.arrayBuffer();
-    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",data));
-    if (data.byteLength!==item.size || Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")!==item.hash)
-      throw Error("Suma kontrolna pobranej gry jest nieprawidłowa.");
-    await loadFiles([new File([data],item.title)],item);
+    let game;
+    try {
+      game = await fetchGame(choice);
+    } catch (error) {
+      if (!choice.backup || run!==generation) throw error;
+      $("catalogInfo").textContent = "Błąd main. Pobieranie tej gry z GitHub Releases…";
+      await useBackup(choice,run,error.message);
+      return;
+    }
+    if (run===generation) play(game,choice);
   } catch (error) {
-    $("error").textContent = error.message;
-    $("error").hidden = false;
+    if (run===generation) {
+      $("error").textContent = error.message;
+      $("error").hidden = false;
+    }
   } finally {
     lockLibrary(false);
     $("catalogInfo").textContent = hint;
@@ -163,35 +228,42 @@ async function library(source = selectedSource) {
     const raw = await res.json();
     const items = usableGames(raw, preview);
     if (!items.length) throw Error();
-    skipped = raw.length - items.length;
+    if (preview || source==="release" || !online) skipped = raw.length - items.length;
     return items;
   }
   try {
-    let items;
+    const [main,releases] = await Promise.all([
+      source==="main" ? list(previewRoot+"games.json?t="+Math.floor(Date.now()/15000),true).catch(()=>[]) : [],
+      list("games.json",false).catch(()=>[])
+    ]);
+    if (!main.length && !releases.length) throw Error();
+    const choices = gameChoices(main,releases,failedBuilds);
     hint = "Wydania testowe z GitHub Releases";
     if (source==="main") {
-      try {
-        items = await list(previewRoot+"games.json?t="+Math.floor(Date.now()/15000),true);
-        hint = "Ostatnie poprawne kompilacje z main · wersja i skrót commita";
-      } catch {
-        hint = "Kanał main jest niedostępny. Wyświetlam wydania z GitHub Releases.";
+      if (!main.length) {
         source = "release";
+        hint = "Kanał main jest niedostępny. Wyświetlam wydania z GitHub Releases.";
+      } else {
+        hint = "Najnowsze kompilacje z main";
+        const replacements = choices.filter(c=>c.source==="release").length;
+        if (replacements) hint += " · Gry zastąpione wydaniami z GitHub Releases: "+replacements;
+        if (!releases.length) hint += " · GitHub Releases niedostępne";
       }
     }
-    items ??= await list("games.json",false);
     if (skipped) hint += " · Liczba pominiętych wpisów: "+skipped;
     selectedSource = source;
     $("mainBuilds").setAttribute("aria-pressed",String(source==="main"));
     $("releases").setAttribute("aria-pressed",String(source==="release"));
-    for (const item of items) {
+    for (const choice of choices) {
+      const {item} = choice;
       const button = document.createElement("button");
       for (const [tag,value] of [["strong",item.title],["span",item.summary],
-          ["small",item.version+(item.commit?" · "+item.commit.slice(0,8):"")+" · "+(item.size/1e6).toFixed(1)+" MB"],["b","Graj →"]]) {
+          ["small",item.version+" · "+sourceLabel(choice)+" · "+(item.size/1e6).toFixed(1)+" MB"],["b","Graj →"]]) {
         const node = document.createElement(tag);
         node.textContent = value;
         button.append(node);
       }
-      button.onclick = () => download(item);
+      button.onclick = () => download(choice);
       $("titles").append(button);
     }
     $("catalogInfo").textContent = hint;

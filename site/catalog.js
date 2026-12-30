@@ -16,4 +16,21 @@ function usableGames(items, preview) {
     Number.isSafeInteger(item.size) && item.size > 0 && item.size <= 128*1024*1024);
 }
 
-if (typeof module !== "undefined") module.exports = {usableGames};
+// Never take a package URL or backup from an index entry. Pair only the same game.
+function buildKey(item) {
+  return JSON.stringify([item.gameId,item.commit,item.hash]);
+}
+
+function gameChoices(main, releases, failed = new Set()) {
+  const available = new Map(releases.map(item => [item.gameId,item]));
+  const choices = main.map(item => {
+    const backup = available.get(item.gameId);
+    available.delete(item.gameId);
+    if (backup && failed.has(buildKey(item))) return {item:backup,source:"release"};
+    return {item,source:"main",backup};
+  });
+  for (const item of available.values()) choices.push({item,source:"release"});
+  return choices;
+}
+
+if (typeof module !== "undefined") module.exports = {usableGames,gameChoices,buildKey};
