@@ -1,0 +1,70 @@
+name: PartyBeam game preview
+on:
+  workflow_call:
+    secrets:
+      preview_key:
+        required: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository_owner == 'PawelWielga' && startsWith(github.repository, 'PawelWielga/PartyBeam.Game.') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: game
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: PawelWielga/PartyBeam.WebPreview
+          ref: main
+          path: tools
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Test, build and verify the exact revision
+        run: node tools/build-preview.mjs game output "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ github.run_attempt }}
+          path: output/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: PawelWielga/PartyBeam.WebPreview
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v5
+        with:
+          name: preview-${{ github.run_attempt }}
+          path: incoming
+      - name: Publish only verified game bytes
+        env:
+          PREVIEW_KEY: ${{ secrets.preview_key }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$PREVIEW_KEY" ]]; then
+            echo "::error::Set PREVIEW_DEPLOY_KEY on this game before publishing"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > ~/.ssh/preview_hosts
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/preview_hosts"
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null' EXIT
+          printf '%s\n' "$PREVIEW_KEY" | tr -d '\r' | ssh-add -
+          unset PREVIEW_KEY
+          node publish-preview.mjs incoming
