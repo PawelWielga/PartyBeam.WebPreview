@@ -53,15 +53,17 @@ function chooseGame() {
   $("count").replaceChildren();
   for (let i=players.minimum;i<=Math.min(4,players.maximum);i++) $("count").add(new Option(i,i));
   if (previous >= players.minimum && previous <= players.maximum) $("count").value = previous;
+  $("gyro").hidden = !current.gyro;
   $("mapping").hidden = !current.gamepad;
   $("help").textContent = catalog.localized?.pl?.instructions ?? catalog.localized?.en?.instructions ??
     "Użyj kontrolera po prawej stronie. Numer nad ekranem przełącza gracza.";
+  $("library").textContent = "Biblioteka";
   $("welcome").hidden = true;
   $("studio").hidden = $("actions").hidden = false;
   restart();
 }
 let importing = false;
-async function loadFiles(files) {
+async function loadFiles(files,release=null) {
   if (importing) return;
   importing = true;
   $("error").hidden = true;
@@ -72,8 +74,9 @@ async function loadFiles(files) {
       try {
         const game = await readPreviewPackage(file);
         const {gameId,version,catalog} = game.manifest;
-        const id = JSON.stringify([gameId,version]);
-        if (!games.has(id)) $("game").add(new Option(catalog.canonicalTitle+" · "+version,id));
+        if (release && (release.gameId!==gameId || release.version!==version)) throw Error("Inna wersja gry niż w katalogu.");
+        const id = JSON.stringify([gameId,version,release?.hash ?? "local"]);
+        if (!games.has(id)) $("game").add(new Option(catalog.canonicalTitle+" · "+version+(release?"":" · lokalna"),id));
         games.set(id,game);
         first ??= id;
       } catch (e) { errors.push(file.name+" — "+e.message); }
@@ -107,4 +110,61 @@ addEventListener("drop",e => {
   $("drop").hidden = true;
   loadFiles(Array.from(e.dataTransfer.files));
 });
+
+const hint = "Najnowsze wydania testowe z GitHub Releases";
+$("library").onclick = () => {
+  $("welcome").hidden = !$("welcome").hidden;
+  $("studio").hidden = !$("welcome").hidden;
+  $("library").textContent = $("welcome").hidden ? "Biblioteka" : "Wróć do gry";
+};
+async function download(item) {
+  if (importing) return;
+  const buttons = $("titles").querySelectorAll("button");
+  buttons.forEach(b => b.disabled = true);
+  $("catalogInfo").textContent = "Pobieranie gry "+item.title+"…";
+  $("error").hidden = true;
+  try {
+    const response = await fetch("games/"+item.hash+".bin",{signal:AbortSignal.timeout(60000)});
+    if (!response.ok) throw Error("Nie udało się pobrać gry. Odśwież stronę.");
+    const data = await response.arrayBuffer();
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",data));
+    if (data.byteLength!==item.size || Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")!==item.hash)
+      throw Error("Suma kontrolna pobranej gry jest nieprawidłowa.");
+    await loadFiles([new File([data],item.title)],item);
+  } catch (error) {
+    $("error").textContent = error.message;
+    $("error").hidden = false;
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+    $("catalogInfo").textContent = hint;
+  }
+}
+async function library() {
+  if (location.protocol==="file:") return;
+  $("catalog").hidden = false;
+  $("library").hidden = false;
+  try {
+    const res = await fetch("games.json",{cache:"no-store",signal:AbortSignal.timeout(12000)});
+    if (!res.ok) throw Error();
+    const items = await res.json();
+    if (!items.length) throw Error();
+    for (const item of items) {
+      if (!/^[a-f0-9]{64}$/.test(item.hash)) throw Error();
+      const button = document.createElement("button");
+      for (const [tag,value] of [["strong",item.title],["span",item.summary],
+          ["small",item.version+" · "+(item.size/1e6).toFixed(1)+" MB"],["b","Graj →"]]) {
+        const node = document.createElement(tag);
+        node.textContent = value;
+        button.append(node);
+      }
+      button.onclick = () => download(item);
+      $("titles").append(button);
+    }
+    $("catalogInfo").textContent = hint;
+  } catch {
+    $("catalogInfo").textContent = "Katalog niedostępny. Odśwież stronę lub wybierz plik z dysku.";
+  }
+}
+library();
+
 

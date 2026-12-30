@@ -78,7 +78,7 @@ const readPreviewPackage = (() => {
     check(manifest.controllerTopology === "onePhonePerPlayer", "Gra wymaga innego układu kontrolerów.");
     check(Number.isInteger(players?.minimum) && Number.isInteger(players.maximum) &&
       players.minimum >= 1 && players.minimum <= 4 && players.maximum >= players.minimum, "Nieobsługiwana liczba graczy.");
-    check(capabilities.required.every(c => c === "gamepad"), "Gra wymaga funkcji niedostępnych w przeglądarce.");
+    check(capabilities.required.every(c => ["gamepad","gyroscope"].includes(c)), "Gra wymaga funkcji niedostępnych w przeglądarce.");
     const assets = [...components,...(catalog.artwork ?? [])];
     const names = new Set(["manifest.json","signature.json",...assets.map(a => a.artifactPath)]);
     check(names.size === assets.length+2 && names.size === files.size);
@@ -98,7 +98,7 @@ const readPreviewPackage = (() => {
     }
     const tv = parts.get("tv"), phone = parts.get("browserController") ?? parts.get("androidController");
     check(tv && phone, "Potrzebny jest ekran TV i kontroler.");
-    return {manifest,tv,phone,gamepad:[...capabilities.required,...capabilities.optional].includes("gamepad")};
+    return {manifest,tv,phone,gyro:capabilities.required.includes("gyroscope"),gamepad:[...capabilities.required,...capabilities.optional].includes("gamepad")};
   };
 })();
 

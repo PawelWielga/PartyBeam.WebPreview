@@ -1,9 +1,12 @@
 name: Publish WebPreview
 on:
+  schedule:
+    - cron: '17,47 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
     paths:
+      - 'sync.mjs'
       - 'site/**'
       - '.github/workflows/pages.yml'
 permissions:
@@ -25,14 +28,21 @@ jobs:
         run: |
           for f in site/*.js; do node --check "$f"; done
           node --test tests/host.test.cjs
-      - name: Stage only the tester
+      - name: Verify published test releases
+        id: sync
+        run: node sync.mjs
+      - name: Stage tester and verified packages
+        if: steps.sync.outputs.unchanged != 'true'
         run: |
-          mkdir public
+          mkdir -p public
           cp site/{index.html,style.css,app.js,package.js,frame.js,host.js} public/
       - uses: actions/configure-pages@v5
+        if: steps.sync.outputs.unchanged != 'true'
       - uses: actions/upload-pages-artifact@v4
+        if: steps.sync.outputs.unchanged != 'true'
         with:
           path: ./public
       - uses: actions/deploy-pages@v4
+        if: steps.sync.outputs.unchanged != 'true'
         id: deployment
 

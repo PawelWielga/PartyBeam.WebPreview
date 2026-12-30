@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' blob:; img-src blob: data:; connect-src blob: data:; media-src blob: data:; font-src blob: data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' blob:; img-src blob: data:; connect-src 'self' blob: data:; media-src blob: data:; font-src blob: data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
   <title>PartyBeam · Tester PC</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -17,6 +17,7 @@
   <header>
     <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="currentColor"/><path d="M10 30V10h13a8 8 0 010 16h-5l-4 4z" fill="#141621"/><path d="M17 14v9l9-4.5z" fill="currentColor"/></svg>PartyBeam <small>Tester PC</small></div>
     <div id="actions" hidden>
+      <button id="library" hidden>Biblioteka</button>
       <select aria-label="Gra" id="game"></select>
       <button id="open">+ Dodaj grę</button>
     </div>
@@ -25,6 +26,11 @@
   <p id="error" role="alert" hidden></p>
   <main>
     <section id="welcome">
+      <div id="catalog" hidden>
+        <h1>Wybierz grę</h1>
+        <p id="catalogInfo" role="status">Pobieranie listy gier…</p>
+        <div id="titles"></div>
+      </div>
       <div class="art" aria-hidden="true">
         <svg viewBox="0 0 320 178" fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
           <g stroke="#383b54" stroke-width="1"><circle cx="160" cy="90" r="85"/><ellipse cx="160" cy="92" rx="142" ry="56" transform="rotate(-16 160 92)"/></g>
@@ -52,6 +58,7 @@
         <aside>
           <div class="aside-title"><strong>Kontroler</strong><div id="tabs"></div></div>
           <div id="phone"></div>
+          <p id="gyro" hidden>← → symulują przechylenie telefonu. Przyciski obsługuj myszką.</p>
           <div id="mapping">
             <h2>Klawiatura jako pad</h2>
             <div class="row"><span>Kierunek</span><kbd>← ↑ ↓ →</kbd></div>

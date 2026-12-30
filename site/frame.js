@@ -95,6 +95,20 @@ function bootSurface() {
     if (event.source !== parent || event.data?.type !== "preview.mount") return;
     removeEventListener("message",receive);
     gamepad = event.data.gamepad;
+    if (event.data.gyro) {
+      // This sandbox uses synthetic samples only, never prompts for hardware access.
+      Object.defineProperty(window,"DeviceOrientationEvent",{value:class extends Event {
+        constructor(type,values){ super(type); Object.assign(this,values); }
+      }});
+      let tilt = 0;
+      addEventListener("message",e => {
+        if (e.source === parent && e.data?.type === "preview.tilt") tilt = e.data.tilt;
+      });
+      setInterval(() => {
+        const sample = new Event("deviceorientation");
+        dispatchEvent(Object.assign(sample,{alpha:0,beta:-tilt,gamma:tilt,absolute:false}));
+      },50);
+    }
     try { mount(event.data.component); } catch (error) { fail(error); }
   }
   addEventListener("message",receive);

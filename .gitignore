@@ -8,4 +8,5 @@ artifacts/
 Thumbs.db
 .DS_Store
 PartyBeam-PC.html
+/public/
 

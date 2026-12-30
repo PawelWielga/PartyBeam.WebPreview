@@ -12,7 +12,9 @@ function startSession(game, count, report) {
   const queuedInputs = [];
   const keys = new Set(), padStates = new Map();
   let active = 0, revision = 0, animation, failed = false, ended = false;
-  const now = () => performance.now();
+  const now = () => Math.floor(performance.now());
+  // One local clock for TV and controllers, no network hop.
+  const timingQuality = {roundTripMilliseconds:0,jitterMilliseconds:0,uncertaintyMilliseconds:1,isTrusted:true};
   function endpoint(component,title,id) {
     return {component,frame:createSurface(title),id,ready:false,mounted:false,seq:0,pending:new Map()};
   }
@@ -43,14 +45,14 @@ function startSession(game, count, report) {
     }
     const time = now();
     emit(tv,"input",{playerId:phone.id,sequence:++phone.seq,type:data.type,payload:data.payload,
-      normalizedTimestampMilliseconds:time,authorityReceiveTimestampMilliseconds:time,timingQuality:null});
+      normalizedTimestampMilliseconds:time,authorityReceiveTimestampMilliseconds:time,timingQuality});
   }
   function request(from,method,p) {
     if (from !== tv && !["controller.input.send","capability.query","diagnostics.emit","timing.now"].includes(method))
       throw Error("contract.methodUnsupported");
     switch (method) {
       case "session.get": return {gameId,gameVersion:version,contractVersion:"1.0.0",roster};
-      case "presence.get": return roster.map(({playerId})=>({playerId,state:"connected",timingQuality:null}));
+      case "presence.get": return roster.map(({playerId})=>({playerId,state:"connected",timingQuality}));
       case "timing.now": return {timestampMilliseconds:now()};
       case "timing.mapping.sample": return {mappingId:"preview",generation:1,
         runtimeRequestTimestampMilliseconds:p.runtimeRequestTimestampMilliseconds,
@@ -72,7 +74,7 @@ function startSession(game, count, report) {
         break;
       }
       case "capability.query": {
-        const available = game.gamepad && p.capability === "gamepad";
+        const available = (game.gamepad && p.capability === "gamepad") || (game.gyro && p.capability === "gyroscope");
         return {capability:p.capability,availability:available?"available":"unavailable",
           reasonCode:available?null:"preview.unsupported"};
       }
@@ -98,7 +100,7 @@ function startSession(game, count, report) {
     if (!from || event.origin !== "null" || !data) return;
     if (data.mount && !from.mounted) {
       from.mounted = true;
-      event.source.postMessage({type:"preview.mount",component:from.component,gamepad:game.gamepad},"*");
+      event.source.postMessage({type:"preview.mount",component:from.component,gamepad:game.gamepad||game.gyro,gyro:game.gyro && !!from.id},"*");
       return;
     }
     if (typeof data.problem === "string") return fail(from.frame.title+" — "+data.problem);
@@ -117,6 +119,7 @@ function startSession(game, count, report) {
       if (from === tv) for (const pair of queuedInputs.splice(0)) input(...pair);
       if (surfaces.every(s => s.ready)) {
         clearTimeout(timeout);
+        for (const {playerId} of roster) emit(tv,"player.presence",{playerId,state:"connected",timingQuality});
         if (!failed && !ended) report("ready","Sesja aktywna");
       }
     } else if (m?.type === "controller.input" && from.id) {
@@ -134,12 +137,12 @@ function startSession(game, count, report) {
   const bindings = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","Enter",
     "KeyW","KeyS","KeyA","KeyD","KeyZ","KeyX","KeyC","KeyV","KeyQ","KeyE"]);
   function key(code,down) {
-    if (!game.gamepad || !bindings.has(code)) return;
+    if (!(game.gamepad || game.gyro) || !bindings.has(code)) return;
     if (down) keys.add(code); else keys.delete(code);
     poll();
   }
   function keyboard(e) {
-    if (!game.gamepad || e.altKey || e.ctrlKey || e.metaKey || !bindings.has(e.code) ||
+    if (!(game.gamepad || game.gyro) || e.altKey || e.ctrlKey || e.metaKey || !bindings.has(e.code) ||
         e.target.closest?.("input,select,textarea,[contenteditable]")) return;
     if (e.target.closest?.("button") && ["Enter","Space"].includes(e.code) && e.target.matches(":focus-visible")) return;
     e.preventDefault();
@@ -147,6 +150,10 @@ function startSession(game, count, report) {
   }
   function release() { keys.clear(); poll(); }
   function poll() {
+    if (game.gyro && !ended) {
+      const tilt = 35*(Number(keys.has("ArrowRight"))-Number(keys.has("ArrowLeft")));
+      phones[active].frame.contentWindow?.postMessage({type:"preview.tilt",tilt},"*");
+    }
     if (!tv.ready || !game.gamepad || ended) return;
     const pads = Array.from(navigator.getGamepads?.() ?? []).filter(p => p?.connected && p.mapping === "standard");
     phones.forEach((phone,index) => {
