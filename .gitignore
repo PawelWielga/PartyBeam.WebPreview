@@ -1,0 +1,11 @@
+*.partybeam
+*.zip
+node_modules/
+artifacts/
+.env*
+*.pem
+*.key
+Thumbs.db
+.DS_Store
+PartyBeam-PC.html
+
