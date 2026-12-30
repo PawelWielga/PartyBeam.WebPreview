@@ -70,7 +70,8 @@ for (const error of ["network","hash","identity","unsupported"]) {
       }
       return value;
     },item=>saved.push(item),silent);
-    assert.deepEqual(saved,result);
+    assert.deepEqual(saved,[groups[0][1],...groups[1]]);
+    assert.deepEqual(result.map(i=>i.older),[[],[groups[1][1]]]);
     assert.deepEqual(result.map(i=>i.version),[old,latest]);
   });
 }

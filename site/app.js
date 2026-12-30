@@ -35,20 +35,38 @@ function restart() {
   const id = ++sessionId;
   const choice = current.choice;
   let starting = true;
-  session = startSession(current,count,(state,message) => {
+  function onState(state,message) {
     if (sessionId !== id) return;
     if (starting && state==="error" && choice?.backup && $("welcome").hidden) {
       starting = false;
-      report("loading","Błąd uruchomienia main. Pobieranie wersji z GitHub Releases…");
       const run = ++generation;
-      useBackup(choice,run,message).catch(error => {
+      const failedId = $("game").value;
+      tryVersions(choice,run,message).then(switched => {
+        if (switched && games.get(failedId)?.choice === choice) {
+          games.delete(failedId);
+          Array.from($("game").options).find(o=>o.value===failedId)?.remove();
+        }
+      }).catch(error => {
         if (generation===run) report("error",error.message);
       });
       return;
     }
-    if (state==="ready" || state==="end") starting = false;
+    if (starting && state==="error" && choice && !choice.backup) {
+      message = "Brak działającej wersji. "+sourceLabel(choice)+" "+choice.item.version+" — "+message;
+    }
+    if (starting && state==="ready") {
+      for (const key of choice?.skipped ?? []) failedBuilds.add(key);
+    }
+    if (state==="ready" || state==="end" || state==="error") starting = false;
     report(state,message);
-  });
+  }
+  try {
+    session = startSession(current,count,onState);
+  } catch (error) {
+    session = undefined;
+    onState("error",error.message);
+    return;
+  }
   $("tv").replaceChildren(session.tv);
   const landscape = current.phone.orientation === "landscape";
   [width,height] = landscape ? [844,390] : [390,844];
@@ -170,17 +188,33 @@ async function fetchGame({item,source}) {
   return game;
 }
 
-async function useBackup(choice,run,reason) {
-  const fallback = {item:choice.backup,source:"release"};
-  let game;
-  try {
-    game = await fetchGame(fallback);
-  } catch (error) {
-    throw Error("main — "+reason+" GitHub Releases — "+error.message);
+// Resume the same chain after a startup error. Remember failures only once
+// the TV and every controller have signalled readiness for a replacement.
+async function tryVersions(choice,run,startError) {
+  const skipped = [...(choice.skipped ?? [])];
+  let reason = startError;
+  while (run===generation) {
+    if (reason !== undefined) {
+      if (!choice.backup) {
+        throw Error("Brak działającej wersji. "+sourceLabel(choice)+" "+choice.item.version+" — "+reason);
+      }
+      skipped.push(buildKey(choice.item));
+      choice = choice.backup;
+      const text = "Próbuję GitHub Releases · "+choice.item.version+"…";
+      if ($("welcome").hidden) report("loading",text);
+      else $("catalogInfo").textContent = text;
+    }
+    let game;
+    try {
+      game = await fetchGame(choice);
+    } catch (error) {
+      reason = error?.message ?? String(error);
+      continue;
+    }
+    if (run!==generation) return false;
+    play(game,{...choice,skipped});
+    return true;
   }
-  if (run!==generation) return;
-  failedBuilds.add(buildKey(choice.item));
-  play(game,fallback);
 }
 
 async function download(choice) {
@@ -190,16 +224,7 @@ async function download(choice) {
   $("catalogInfo").textContent = "Pobieranie gry "+choice.item.title+"…";
   $("error").hidden = true;
   try {
-    let game;
-    try {
-      game = await fetchGame(choice);
-    } catch (error) {
-      if (!choice.backup || run!==generation) throw error;
-      $("catalogInfo").textContent = "Błąd main. Pobieranie tej gry z GitHub Releases…";
-      await useBackup(choice,run,error.message);
-      return;
-    }
-    if (run===generation) play(game,choice);
+    await tryVersions(choice,run);
   } catch (error) {
     if (run===generation) {
       $("error").textContent = error.message;

@@ -46,9 +46,15 @@ export function releaseCandidates(catalog, channel, warn = console.warn) {
   return groups;
 }
 
+// Keep one card per game, with verified alternatives in Test channel order.
+export function releaseIndex(groups) {
+  return groups.map(([latest,...older]) => ({...latest,older}));
+}
+
 export async function collectReleases(groups, download, read, save, warn = console.warn) {
   const selected = [];
   for (const choices of groups) {
+    const verified = [];
     for (const item of choices) {
       let data;
       try {
@@ -64,10 +70,10 @@ export async function collectReleases(groups, download, read, save, warn = conso
       }
       // A runner or disk failure is not a bad game. Stop deployment in that case.
       await save(item,data);
-      selected.push(item);
-      break;
+      verified.push(item);
     }
+    if (verified.length) selected.push(verified);
   }
   assert(selected.length, "No verified releases. Keeping the last deployment.");
-  return selected;
+  return releaseIndex(selected);
 }

@@ -1,5 +1,5 @@
 import {mkdir, writeFile, readFile, appendFile} from "node:fs/promises";
-import {releaseCandidates,collectReleases} from "./releases.mjs";
+import {releaseCandidates,collectReleases,releaseIndex} from "./releases.mjs";
 import {runInNewContext} from "node:vm";
 
 const root = "https://raw.githubusercontent.com/PawelWielga/PartyBeam.GameCatalog/main/catalog/v1/";
@@ -21,7 +21,7 @@ if (process.env.GITHUB_EVENT_NAME==="schedule") {
   } catch (error) {
     console.warn("Cannot compare with existing deployment",error.message);
   }
-  if (previous === JSON.stringify(groups.map(group=>group[0]))) await unchanged();
+  if (previous === JSON.stringify(releaseIndex(groups))) await unchanged();
 }
 const read=runInNewContext((await readFile("site/package.js","utf8"))+"\nreadPreviewPackage",
   {crypto:globalThis.crypto,TextEncoder,TextDecoder});

@@ -22,14 +22,30 @@ function buildKey(item) {
 }
 
 function gameChoices(main, releases, failed = new Set()) {
-  const available = new Map(releases.map(item => [item.gameId,item]));
+  const available = new Map();
+  for (const {older,...latest} of releases) {
+    const versions = new Set([latest.version]);
+    const items = [latest];
+    for (const item of Array.isArray(older) ? older : []) {
+      if (item?.gameId !== latest.gameId || item.commit !== undefined ||
+          versions.has(item.version) || !usableGames([item],false).length) continue;
+      versions.add(item.version);
+      items.push(item);
+    }
+    let choice;
+    for (const item of items.reverse()) {
+      if (choice && failed.has(buildKey(item))) continue;
+      choice = choice ? {item,source:"release",backup:choice} : {item,source:"release"};
+    }
+    available.set(latest.gameId,choice);
+  }
   const choices = main.map(item => {
     const backup = available.get(item.gameId);
     available.delete(item.gameId);
-    if (backup && failed.has(buildKey(item))) return {item:backup,source:"release"};
+    if (backup && failed.has(buildKey(item))) return backup;
     return {item,source:"main",backup};
   });
-  for (const item of available.values()) choices.push({item,source:"release"});
+  choices.push(...available.values());
   return choices;
 }
 
