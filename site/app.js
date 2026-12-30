@@ -75,8 +75,8 @@ async function loadFiles(files,release=null) {
         const game = await readPreviewPackage(file);
         const {gameId,version,catalog} = game.manifest;
         if (release && (release.gameId!==gameId || release.version!==version)) throw Error("Inna wersja gry niż w katalogu.");
-        const id = JSON.stringify([gameId,version,release?.hash ?? "local"]);
-        if (!games.has(id)) $("game").add(new Option(catalog.canonicalTitle+" · "+version+(release?"":" · lokalna"),id));
+        const id = JSON.stringify([gameId,version,release?.commit ?? release?.hash ?? "local"]);
+        if (!games.has(id)) $("game").add(new Option(catalog.canonicalTitle+" · "+version+(release?.commit?" · "+release.commit.slice(0,8):release?"":" · lokalna"),id));
         games.set(id,game);
         first ??= id;
       } catch (e) { errors.push(file.name+" — "+e.message); }
@@ -111,20 +111,26 @@ addEventListener("drop",e => {
   loadFiles(Array.from(e.dataTransfer.files));
 });
 
-const hint = "Najnowsze wydania testowe z GitHub Releases";
+const previewRoot = "https://raw.githubusercontent.com/PawelWielga/PartyBeam.PreviewBuilds/current/";
+const online = location.hostname === "pawelwielga.github.io";
+let hint, selectedSource = online ? "main" : "release";
+const lockLibrary = on => {
+  for (const b of document.querySelectorAll("#sources button,#titles button")) b.disabled = on;
+};
 $("library").onclick = () => {
   $("welcome").hidden = !$("welcome").hidden;
   $("studio").hidden = !$("welcome").hidden;
   $("library").textContent = $("welcome").hidden ? "Biblioteka" : "Wróć do gry";
+  if (!$("welcome").hidden && online) library(selectedSource);
 };
 async function download(item) {
   if (importing) return;
-  const buttons = $("titles").querySelectorAll("button");
-  buttons.forEach(b => b.disabled = true);
+  lockLibrary(true);
   $("catalogInfo").textContent = "Pobieranie gry "+item.title+"…";
   $("error").hidden = true;
   try {
-    const response = await fetch("games/"+item.hash+".bin",{signal:AbortSignal.timeout(60000)});
+    const path = selectedSource==="main" ? previewRoot+item.hash+".pbg" : "games/"+item.hash+".bin";
+    const response = await fetch(path,{credentials:"omit",signal:AbortSignal.timeout(60000)});
     if (!response.ok) throw Error("Nie udało się pobrać gry. Odśwież stronę.");
     const data = await response.arrayBuffer();
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",data));
@@ -135,24 +141,50 @@ async function download(item) {
     $("error").textContent = error.message;
     $("error").hidden = false;
   } finally {
-    buttons.forEach(b => b.disabled = false);
+    lockLibrary(false);
     $("catalogInfo").textContent = hint;
   }
 }
-async function library() {
+$("mainBuilds").onclick = () => library("main");
+$("releases").onclick = () => library("release");
+async function library(source = selectedSource) {
   if (location.protocol==="file:") return;
   $("catalog").hidden = false;
   $("library").hidden = false;
-  try {
-    const res = await fetch("games.json",{cache:"no-store",signal:AbortSignal.timeout(12000)});
+  $("sources").hidden = !online;
+  $("titles").replaceChildren();
+  $("catalogInfo").textContent = "Pobieranie listy gier…";
+  $("error").hidden = true;
+  lockLibrary(true);
+  async function list(path, preview) {
+    const res = await fetch(path,{cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(12000)});
     if (!res.ok) throw Error();
     const items = await res.json();
-    if (!items.length) throw Error();
+    if (!Array.isArray(items) || !items.length || items.some(item =>
+      !/^[a-f0-9]{64}$/.test(item.hash) || (preview && !/^[a-f0-9]{40}$/.test(item.commit)) ||
+      typeof item.title!=="string" || !Number.isSafeInteger(item.size))) throw Error();
+    return items;
+  }
+  try {
+    let items;
+    hint = "Wydania testowe z GitHub Releases";
+    if (source==="main") {
+      try {
+        items = await list(previewRoot+"games.json?t="+Math.floor(Date.now()/15000),true);
+        hint = "Ostatnie poprawne kompilacje z main · wersja i skrót commita";
+      } catch {
+        hint = "Kanał main jest niedostępny. Wyświetlam wydania z GitHub Releases.";
+        source = "release";
+      }
+    }
+    items ??= await list("games.json",false);
+    selectedSource = source;
+    $("mainBuilds").setAttribute("aria-pressed",String(source==="main"));
+    $("releases").setAttribute("aria-pressed",String(source==="release"));
     for (const item of items) {
-      if (!/^[a-f0-9]{64}$/.test(item.hash)) throw Error();
       const button = document.createElement("button");
       for (const [tag,value] of [["strong",item.title],["span",item.summary],
-          ["small",item.version+" · "+(item.size/1e6).toFixed(1)+" MB"],["b","Graj →"]]) {
+          ["small",item.version+(item.commit?" · "+item.commit.slice(0,8):"")+" · "+(item.size/1e6).toFixed(1)+" MB"],["b","Graj →"]]) {
         const node = document.createElement(tag);
         node.textContent = value;
         button.append(node);
@@ -163,7 +195,7 @@ async function library() {
     $("catalogInfo").textContent = hint;
   } catch {
     $("catalogInfo").textContent = "Katalog niedostępny. Odśwież stronę lub wybierz plik z dysku.";
-  }
+  } finally { lockLibrary(false); }
 }
 library();
 

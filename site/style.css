@@ -63,4 +63,7 @@ kbd{font:600 13px ui-monospace,monospace;color:#d9d4f7;white-space:pre;backgroun
 #catalog:not([hidden])~#choose{background:var(--panel);color:var(--accent);border:1px solid var(--border)}
 #actions{flex-wrap:wrap}
 #gyro{font-size:14px}
+#sources{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:22px auto 8px}
+#sources button[aria-pressed=true]{color:#151327;background:var(--accent);border-color:var(--accent)}
+#sources button:disabled{cursor:wait}
 

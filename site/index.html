@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' blob:; img-src blob: data:; connect-src 'self' blob: data:; media-src blob: data:; font-src blob: data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' blob:; img-src blob: data:; connect-src 'self' blob: data: https://raw.githubusercontent.com/PawelWielga/PartyBeam.PreviewBuilds/current/; media-src blob: data:; font-src blob: data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
   <title>PartyBeam · Tester PC</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -28,6 +28,10 @@
     <section id="welcome">
       <div id="catalog" hidden>
         <h1>Wybierz grę</h1>
+        <div id="sources" hidden>
+          <button id="mainBuilds" aria-pressed="true">Najnowsze z main</button>
+          <button id="releases" aria-pressed="false">GitHub Releases</button>
+        </div>
         <p id="catalogInfo" role="status">Pobieranie listy gier…</p>
         <div id="titles"></div>
       </div>

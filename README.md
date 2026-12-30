@@ -4,9 +4,17 @@ Jeden tester PC dla gier PartyBeam. Strona uruchamia komponent TV i osobny kontr
 
 ## Biblioteka online
 
-Na [GitHub Pages](https://pawelwielga.github.io/PartyBeam.WebPreview/) kliknij grę, aby pobrać i uruchomić najnowsze wydanie z kanału testowego PartyBeam.GameCatalog. Przycisk **Biblioteka** pozwala wybrać inną grę. Lokalna paczka o tym samym numerze wersji ma osobną pozycję.
+Na [GitHub Pages](https://pawelwielga.github.io/PartyBeam.WebPreview/) domyślnie widzisz ostatnie udane buildy z main. Karta pokazuje wersję i skrót commita. Przycisk **GitHub Releases** przełącza na kanał testowy PartyBeam.GameCatalog. Przy niedostępnym indeksie main tester próbuje pobrać katalog wydań. Lokalna paczka o tym samym numerze wersji ma osobną pozycję.
 
-GitHub Actions sprawdza katalog w 17. i 47. minucie godziny oraz po zmianach testera. Skrypt sync.mjs pobiera tylko publiczne wydania wskazane przez kanał testowy, sprawdza ich długość, SHA-256, identyfikator i wersję. W razie błędu dotychczasowe wdrożenie pozostaje dostępne. Wymuszenie aktualizacji jest możliwe przez ręczne uruchomienie workflow. Gry pozostają poza historią Git.
+Dla widoku GitHub Releases GitHub Actions sprawdza katalog w 17. i 47. minucie godziny oraz po zmianach testera. Skrypt sync.mjs pobiera tylko publiczne wydania wskazane przez kanał testowy, sprawdza ich długość, SHA-256, identyfikator i wersję. W razie błędu dotychczasowe wdrożenie pozostaje dostępne. Wymuszenie aktualizacji jest możliwe przez ręczne uruchomienie workflow. Gry pozostają poza historią Git.
+
+## Automatyczne buildy z main
+
+W każdym repozytorium gry jeden plik `.github/workflows/preview.yml` wywołuje wspólny [workflow](.github/workflows/game-preview.yml) po pushu na main lub ręcznym uruchomieniu. Pierwsze zadanie buduje wskazany commit, testuje go i przekazuje artefakt przez GitHub Actions. Drugie uruchamia się na osobnym runnerze, sprawdza tożsamość gry, SHA-256, wersję i strukturę paczki. Tylko ten etap używa klucza publikacji. Błąd zatrzymuje aktualizację.
+
+Gałąź [current](https://github.com/PawelWielga/PartyBeam.PreviewBuilds/tree/current) zawiera wyłącznie bieżące paczki i games.json. Każda publikacja zastępuje migawkę bez powiększania historii o binaria. Git sprawdza poprzedni identyfikator gałęzi, a równoległe aktualizacje ponawiają zapis. Numer uruchomienia danego workflow chroni przed nadpisaniem nowego buildu starszym. Zachowaj nazwę workflow i ciągłość numeracji. Po aktualizacji odśwież bibliotekę, trwająca gra nie jest przerywana. Oficjalne wydania są niezależne.
+
+Nowa gra powinna używać nazwy repozytorium PartyBeam.Game.Nazwa i identyfikatora partybeam.nazwa zapisanego małymi literami. Skopiuj wyłącznie plik wywołujący z jednej z gier. Ustaw osobny klucz wdrożeniowy z prawem zapisu do PartyBeam.PreviewBuilds, a jego część prywatną umieść w sekrecie PREVIEW_DEPLOY_KEY gry. Klucz pozwala zmieniać wszystkie testowe paczki w tym repozytorium. Nie udostępniaj go kodowi budującemu. Repozytorium paczek ma wyłączone Actions. Do pierwszego uruchomienia wystarczy push na main. Nie trzeba dodawać wpisu w testerze.
 
 ## Uruchomienie lokalne
 
@@ -50,4 +58,18 @@ W osobnym repozytorium wybierz **Settings → Pages → Build and deployment →
 W katalogu projektu uruchom `node --test tests/host.test.cjs`. Testy korzystają z wbudowanych modułów Node.js. Polecenie `node portable.cjs` tworzy opcjonalny plik `PartyBeam-PC.html` do otwierania offline. Nie wymaga instalacji zależności.
 
 Po zmianach w imporcie sprawdź na dwóch różnych paczkach wczytanie, prywatne widoki graczy, wejście z kontrolera, restart oraz ponowne wczytanie. Uszkodzony plik powinien zostać odrzucony bez zastępowania aktywnej sesji.
+
+## Budowanie wersji z konkretnych commitów
+
+W katalogu WebPreview uruchom poniższe polecenia w PowerShell. Potrzebne są Git, tar, Node.js 24 i npm. Buduj tylko zaufane rewizje, bo polecenia wykonują kod z repozytorium gry.
+
+```powershell
+node build-preview.mjs ../PartyBeam.Game.RacingLab artifacts HEAD
+node build-preview.mjs ../PartyBeam.Game.Reflex artifacts HEAD
+node build-preview.mjs ../PartyBeam.Game.Grimcellar artifacts HEAD
+$builds = Get-ChildItem artifacts/*/*/preview.json | Select-Object -ExpandProperty FullName
+node stage-previews.mjs artifacts/site $builds
+```
+
+Skrypt buduje wskazany commit w osobnym katalogu. Zamiast HEAD można podać pełny SHA z pusha. Gra udostępnia standardowe skrypty npm test, package i check:package oraz generuje jeden plik .pbg w dist lub artifacts. Etap składania strony wymaga nowego katalogu i dokładnie jednego preview.json na grę. Jeśli zgromadzisz kilka wersji, wybierz konkretne pliki. Udostępnij wyłącznie powstały katalog strony przez lokalny serwer HTTP. Żaden z tych skryptów nie wysyła plików do GitHub ani nie zmienia oficjalnych wydań.
 
