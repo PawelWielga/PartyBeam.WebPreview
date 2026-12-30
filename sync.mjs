@@ -17,7 +17,7 @@ const items = channel.games.map(({gameId,latestVersion:version})=>{
   const release = game?.releases.find(r=>r.version===version && r.channel==="test" && r.publicationState==="published");
   assert(release,"Missing published release for "+gameId);
   const {sizeBytes:size,integrity,assetUrl:url} = release.package;
-  assert(url.startsWith(repo) && /^[-.a-zA-Z0-9_]+\/[-.a-zA-Z0-9_]+\.partybeam$/.test(url.slice(repo.length)));
+  assert(url.startsWith(repo) && /^[-.a-zA-Z0-9_]+\/[-.a-zA-Z0-9_]+\.(?:pbg|partybeam)$/.test(url.slice(repo.length)));
   assert(Number.isSafeInteger(size) && size>0 && size<=128*1024*1024);
   assert(integrity.algorithm==="SHA-256" && /^[a-f0-9]{64}$/.test(integrity.digest));
   const {pl,en} = game.catalogMetadata.locales;

@@ -11,7 +11,7 @@ GitHub Actions sprawdza katalog w 17. i 47. minucie godziny oraz po zmianach tes
 ## Uruchomienie lokalne
 
 1. Otwórz `site/index.html` w aktualnym Chrome lub Edge. Nie potrzebujesz lokalnego serwera.
-2. Przeciągnij własną niepodpisaną paczkę `.partybeam` z katalogu `artifacts` gry. Możesz zaznaczyć kilka paczek i potem przełączać je z listy.
+2. Przeciągnij własną niepodpisaną paczkę `.pbg` lub `.partybeam` z katalogu `artifacts` gry. Możesz zaznaczyć kilka paczek i potem przełączać je z listy.
 3. Ustaw liczbę graczy. Zmiana liczby graczy lub gry rozpoczyna nową sesję. Numer nad kontrolerem wybiera gracza bez restartu.
 4. Klikaj oryginalny kontroler gry. W grach z obsługą pada możesz też użyć klawiatury lub standardowych padów USB/Bluetooth. Pełny ekran obejmuje TV. Wyjdź klawiszem Esc.
 

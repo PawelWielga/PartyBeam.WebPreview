@@ -1,3 +1,4 @@
+*.pbg
 *.partybeam
 *.zip
 node_modules/

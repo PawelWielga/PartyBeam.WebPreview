@@ -21,7 +21,7 @@
       <select aria-label="Gra" id="game"></select>
       <button id="open">+ Dodaj grę</button>
     </div>
-    <input id="files" type="file" accept=".partybeam" multiple hidden>
+    <input id="files" type="file" accept=".pbg,.partybeam" multiple hidden>
   </header>
   <p id="error" role="alert" hidden></p>
   <main>
@@ -40,7 +40,7 @@
         </svg>
       </div>
       <h1>Przetestuj grę na PC</h1>
-      <p>Przeciągnij tu paczkę <b>.partybeam</b> lub wybierz ją z dysku.<br>Ekran TV i kontrolery otworzą się w jednym oknie.</p>
+      <p>Przeciągnij tu paczkę <b>.pbg</b> lub <b>.partybeam</b> albo wybierz ją z dysku.<br>Ekran TV i kontrolery otworzą się w jednym oknie.</p>
       <button class="primary" id="choose">Wybierz paczkę</button>
       <p class="note">Używaj tylko własnych, niepodpisanych paczek z GameSdk.<br>Pliki pozostają na komputerze.</p>
     </section>
@@ -71,6 +71,6 @@
       </div>
     </section>
   </main>
-  <div id="drop" hidden>Upuść paczkę .partybeam</div>
+  <div id="drop" hidden>Upuść paczkę .pbg lub .partybeam</div>
 </body>
 </html>
